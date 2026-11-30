@@ -176,7 +176,7 @@ export default function Index() {
                         <div>
                             <h1 className="text-2xl font-bold tracking-tight text-white">Solicitações</h1>
                             <p className="text-sm max-w-md text-neutral-300/80">
-                                Acompanhe as solicitações pendentes de atendimento e as solicitações enviadas.
+                                Solicitacões aqui apenas sao gerenciadas pelo operador quando ha falha no envio automático para 1DOC.
                             </p>
                         </div>
                         {filaJobs > 0 && (
@@ -581,7 +581,7 @@ export default function Index() {
                             <div className="border-t border-white/10 pt-4">
                                 <h4 className="text-sm font-semibold text-white mb-3">Dados do Formulário</h4>
                                 <div className="grid grid-cols-1 gap-3">
-                                    {Object.entries(selectedSolicitacao.dados_formulario).filter(([key]) => key !== '_formulario').map(([key, value]) => (
+                                    {Object.entries(selectedSolicitacao.dados_formulario).map(([key, value]) => (
                                         <div key={key} className="space-y-1">
                                             <label className="text-xs font-medium text-neutral-500 uppercase tracking-wider">
                                                 {formatFormularioLabel(key)}

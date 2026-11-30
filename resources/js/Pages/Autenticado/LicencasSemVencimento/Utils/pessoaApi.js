@@ -1,5 +1,13 @@
 export const normalizarCpf = (value = '') => String(value ?? '').replace(/\D/g, '').slice(0, 11);
 
+export const formatarCpf = (value = '') => {
+    const digits = normalizarCpf(value);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+};
+
 const textoApi = (...values) => values.flat(Infinity)
     .filter((value) => typeof value === 'string' || typeof value === 'number')
     .map((value) => String(value).trim())

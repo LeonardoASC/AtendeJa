@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { MagnifyingGlassIcon, PlusIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { formatarCpf } from '@/Pages/Solicitacao/Utils/fieldHelpers';
+import { formatarCpf } from './Utils/pessoaApi';
 
 const formatDate = (value) => value ? value.slice(0, 10).split('-').reverse().join('/') : '—';
 
@@ -36,7 +36,7 @@ export default function Index({ licencas, filtros }) {
                             <h1 className="text-2xl font-bold tracking-tight text-white">Licenças Sem Vencimento</h1>
                             <p className="mt-1 max-w-xl text-sm text-neutral-300/80">Abra o PDF preenchido para imprimir e colher a assinatura do servidor à caneta.</p>
                         </div>
-                        {auth.permissions.includes('criar-solicitacoes') && (
+                        {auth.permissions.includes('criar-licencasSemVencimento') && (
                             <Link href={route('licenca-sem-vencimento.create')}
                                 className="inline-flex items-center gap-2 rounded-2xl bg-white/10 px-4 py-2 text-white shadow-lg ring-1 ring-white/15 backdrop-blur hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/30">
                                 <PlusIcon className="h-5 w-5" /> Nova licença
@@ -76,7 +76,7 @@ export default function Index({ licencas, filtros }) {
                                                 <td className="px-4 py-4 text-sm font-medium text-white">{licenca.nome}</td>
                                                 <td className="whitespace-nowrap px-4 py-4 text-sm text-neutral-300">{formatarCpf(licenca.cpf)}</td>
                                                 <td className="px-4 py-4 text-sm text-neutral-300">{licenca.matricula || '—'}</td>
-                                                <td className="whitespace-nowrap px-4 py-4 text-sm text-neutral-300">{formatDate(licenca.dados_formulario?.inicio_licenca)} a {formatDate(licenca.dados_formulario?.termino_licenca)}</td>
+                                                <td className="whitespace-nowrap px-4 py-4 text-sm text-neutral-300">{formatDate(licenca.inicio_licenca)} a {formatDate(licenca.termino_licenca)}</td>
                                                 <td className="px-4 py-4 text-sm text-neutral-300">{formatDate(licenca.created_at)}</td>
                                                 <td className="px-4 py-4"><PdfLink licenca={licenca} /></td>
                                             </tr>
@@ -92,7 +92,7 @@ export default function Index({ licencas, filtros }) {
                                             <span className="font-mono text-xs text-neutral-400">#{licenca.id}</span>
                                         </div>
                                         <p className="text-sm text-neutral-400">CPF: {formatarCpf(licenca.cpf)} · Matrícula: {licenca.matricula || '—'}</p>
-                                        <p className="text-sm text-neutral-400">{formatDate(licenca.dados_formulario?.inicio_licenca)} a {formatDate(licenca.dados_formulario?.termino_licenca)}</p>
+                                        <p className="text-sm text-neutral-400">{formatDate(licenca.inicio_licenca)} a {formatDate(licenca.termino_licenca)}</p>
                                         <PdfLink licenca={licenca} />
                                     </div>
                                 ))}

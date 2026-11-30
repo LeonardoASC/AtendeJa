@@ -16,7 +16,6 @@ class SolicitacaoConfirmadaMail extends Mailable
 
     public $solicitacao;
     public bool $isRecadastramento;
-    public bool $isLicencaSemVencimento;
 
     /**
      * Create a new message instance.
@@ -24,7 +23,6 @@ class SolicitacaoConfirmadaMail extends Mailable
     public function __construct(Solicitacao $solicitacao)
     {
         $this->solicitacao = $solicitacao;
-        $this->isLicencaSemVencimento = ($solicitacao->dados_formulario['_formulario'] ?? null) === 'licenca-sem-vencimento';
         $this->isRecadastramento = $this->isRecadastramentoTipo(
             $solicitacao->tipoAtendimento->nome ?? null
         );

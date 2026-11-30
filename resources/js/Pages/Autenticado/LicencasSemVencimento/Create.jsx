@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Head, Link, useForm } from '@inertiajs/react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { ArrowLeftIcon, ArrowPathIcon, ChevronDownIcon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
-import { formatarCpf } from './Utils/fieldHelpers';
-import { normalizarCpf, preencherPessoaLicenca, selecionarPessoaLicenca, trocarCpfLicenca } from './Utils/licencaPessoaApi';
+import { formatarCpf, normalizarCpf, preencherPessoaLicenca, selecionarPessoaLicenca, trocarCpfLicenca } from './Utils/pessoaApi';
 
 const sections = [
     {
@@ -64,22 +63,20 @@ function FormSection({ id, title, children }) {
     );
 }
 
-export default function LicencaSemVencimento({ termo, rascunho }) {
-    const draft = rascunho?.dados_formulario || {};
+export default function Create({ termo }) {
     const [consulta, setConsulta] = useState('idle');
     const [tentativaConsulta, setTentativaConsulta] = useState(0);
-    const preservarRascunho = useRef(Boolean(rascunho?.cpf));
     const { data, setData, post, processing, errors, clearErrors } = useForm({
-        ...Object.fromEntries(basicFields.map((field) => [field, rascunho?.[field] || ''])),
+        ...Object.fromEntries(basicFields.map((field) => [field, ''])),
         dados_formulario: {
             ...Object.fromEntries([
                 ...sections.flatMap((section) => section.fields),
                 ...administrativeFields,
                 ['observacoes'],
-            ].filter(([field]) => !basicFields.includes(field)).map(([field]) => [field, draft[field] ?? ''])),
+            ].filter(([field]) => !basicFields.includes(field)).map(([field]) => [field, ''])),
             documentos: {
-                autorizacao_licenca: draft.documentos?.autorizacao_licenca ?? false,
-                demonstrativo_remuneracao: draft.documentos?.demonstrativo_remuneracao ?? false,
+                autorizacao_licenca: false,
+                demonstrativo_remuneracao: false,
             },
         },
     });
@@ -88,11 +85,6 @@ export default function LicencaSemVencimento({ termo, rascunho }) {
     const buscando = consulta === 'loading';
 
     useEffect(() => {
-        // Preserva os dados de um rascunho já revisado pelo atendente.
-        if (preservarRascunho.current) {
-            preservarRascunho.current = false;
-            return;
-        }
         if (cpf.length !== 11) {
             setConsulta('idle');
             return;

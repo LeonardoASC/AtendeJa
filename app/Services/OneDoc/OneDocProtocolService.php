@@ -151,7 +151,6 @@ class OneDocProtocolService
         $tel = $this->resolverTelefoneSolicitacao($s);
         $email = $s->email ?: '-';
         $mat = $s->matricula ?: '-';
-        $isLicenca = ($s->dados_formulario['_formulario'] ?? null) === 'licenca-sem-vencimento';
 
         return implode("\n", [
             "Solicitação criada pelo Totem de atendimento.",
@@ -161,9 +160,7 @@ class OneDocProtocolService
             "E-mail: {$email}",
             "Matrícula: {$mat}",
             "Telefone: {$tel}",
-            $isLicenca
-                ? 'Anexo PDF: termo de opção e responsabilidade durante licença sem remuneração, para impressão e assinatura manuscrita'
-                : 'Anexo PDF: contém foto e assinatura do solicitante',
+            "Anexo PDF: contém foto e assinatura do solicitante",
         ]);
     }
 

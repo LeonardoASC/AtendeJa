@@ -29,12 +29,12 @@
 </head>
 <body>
     @php
-        $dados = $solicitacao->dados_formulario ?? [];
+        $dados = $licenca->toArray();
         $termo = config('licenca_sem_vencimento');
-        $date = fn ($value) => $value ? \Carbon\Carbon::createFromFormat('Y-m-d', $value)->format('d/m/Y') : '____/____/________';
+        $date = fn ($value) => $value ? \Carbon\Carbon::parse($value)->format('d/m/Y') : '____/____/________';
         $month = fn ($value) => $value ? \Carbon\Carbon::createFromFormat('Y-m', $value)->format('m/Y') : '';
         $money = fn ($value) => number_format((float) $value, 2, ',', '.');
-        $cpf = preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $solicitacao->cpf);
+        $cpf = preg_replace('/(\d{3})(\d{3})(\d{3})(\d{2})/', '$1.$2.$3-$4', $licenca->cpf);
     @endphp
 
     <div class="border"></div>
@@ -48,13 +48,13 @@
 
     <h1>{{ $termo['titulo'] }}</h1>
     <h2><strong>1.</strong> IDENTIFICAÇÃO DO SERVIDOR</h2>
-    <p class="field">Nome: <span class="value blank">{{ $solicitacao->nome }}</span></p>
+    <p class="field">Nome: <span class="value blank">{{ $licenca->nome }}</span></p>
     <p class="field">CPF: <span class="value blank">{{ $cpf }}</span></p>
-    <p class="field">Matrícula: <span class="value blank">{{ $solicitacao->matricula }}</span></p>
+    <p class="field">Matrícula: <span class="value blank">{{ $licenca->matricula }}</span></p>
     <p class="field">Cargo efetivo: <span class="value blank">{{ $dados['cargo_efetivo'] }}</span></p>
     <p class="field">Secretaria/Unidade de lotação: <span class="value blank">{{ $dados['lotacao'] }}</span></p>
-    <p class="field">Telefone: <span class="value blank">{{ $solicitacao->telefone }}</span></p>
-    <p class="field">Email: <span class="value blank">{{ $solicitacao->email }}</span></p>
+    <p class="field">Telefone: <span class="value blank">{{ $licenca->telefone }}</span></p>
+    <p class="field">Email: <span class="value blank">{{ $licenca->email }}</span></p>
     <p class="field">Whatsapp: <span class="value blank">{{ $dados['whatsapp'] ?? '' }}</span></p>
 
     <h2><strong>2.</strong> IDENTIFICAÇÃO DA LICENÇA SEM REMUNERAÇÃO</h2>
@@ -81,11 +81,11 @@
         @endforeach
     </div>
     <p style="margin-top: 14px">{{ $termo['ciencia'] }}</p>
-    <p>Montes Claros/MG, {{ $solicitacao->created_at->locale('pt_BR')->translatedFormat('d \d\e F \d\e Y') }}.</p>
+    <p>Montes Claros/MG, {{ $licenca->created_at->locale('pt_BR')->translatedFormat('d \d\e F \d\e Y') }}.</p>
 
     <div class="signature">
-        @if (!empty($solicitacao->assinatura))
-            <img src="{{ $solicitacao->assinatura }}" alt="Assinatura do servidor">
+        @if (!empty($licenca->assinatura))
+            <img src="{{ $licenca->assinatura }}" alt="Assinatura do servidor">
         @else
             <div class="signature-space"></div>
         @endif

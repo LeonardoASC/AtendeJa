@@ -6,7 +6,7 @@ import {
     preencherPessoaLicenca,
     selecionarPessoaLicenca,
     trocarCpfLicenca,
-} from '../../resources/js/Pages/Solicitacao/Utils/licencaPessoaApi.js';
+} from '../../resources/js/Pages/Autenticado/LicencasSemVencimento/Utils/pessoaApi.js';
 
 const cadastro = {
     CPF: '52998224725', NOME: ' Servidor de Teste ', MATRICULA: '00123', EMAIL: [' SERVIDOR@EXAMPLE.TEST '],

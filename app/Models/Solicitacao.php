@@ -42,15 +42,6 @@ class Solicitacao extends Model
         'onedoc_opened_at' => 'datetime',
     ];
 
-    public function scopePendentesParaAtendimento($query)
-    {
-        return $query->where('status', 'pendente')
-            ->where(function ($query) {
-                $query->whereNotNull('onedoc_error')
-                    ->orWhere('dados_formulario->_formulario', 'licenca-sem-vencimento');
-            });
-    }
-
     /**
      * Relacionamento com TipoAtendimento
      */

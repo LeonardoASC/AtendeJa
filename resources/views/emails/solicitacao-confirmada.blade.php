@@ -65,10 +65,7 @@
     <div class="content">
         <p>Prezado(a) servidor(a), {{ $solicitacao->nome }}</p>
 
-        @if ($isLicencaSemVencimento)
-            <p>Informamos que seu termo de opção pelo recolhimento de contribuições previdenciárias durante a licença sem remuneração foi registrado com sucesso.</p>
-            <p>Sua solicitação será analisada pelo setor responsável do PREVMOC. Acompanhe eventuais comunicações pelos canais cadastrados.</p>
-        @elseif ($isRecadastramento)
+        @if ($isRecadastramento)
             <p>Informamos que sua solicitacao de recadastramento / prova de vida foi registrada com sucesso em nosso sistema.</p>
             <p>Os dados enviados serao analisados e processados pela equipe responsavel.</p>
             <p>Se for identificada alguma pendencia ou necessidade de complemento de informacoes, voce sera contatado pelos canais cadastrados.</p>

@@ -62,6 +62,8 @@ class RolesAndPermissionsSeeder extends Seeder
             'editar-voucher',
             'excluir-voucher',
             'ver-solicitacoes',
+            'ver-licencasSemVencimento',
+            'criar-licencasSemVencimento',
             'criar-solicitacoes',
             'editar-solicitacoes',
             'excluir-solicitacoes',

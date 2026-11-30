@@ -18,6 +18,7 @@ use App\Http\Controllers\GuicheController;
 use App\Http\Controllers\RelatorioController;
 use App\Http\Controllers\VoucherController;
 use App\Http\Controllers\SolicitacaoController;
+use App\Http\Controllers\LicencaSemVencimentoController;
 use App\Http\Controllers\HistoricoAtendimentoController;
 use App\Http\Controllers\VisitaTecnicaController;
 
@@ -59,10 +60,10 @@ Route::middleware(['auth:admin', 'verified'])->prefix('admin')->group(function (
     Route::post('/senhas/{senha}/chamar', [SenhaController::class, 'chamarSenha'])->name('senhas.chamarSenha')->middleware('permission:editar-senhas');
 
     Route::get('/solicitacoes', [SolicitacaoController::class, 'index'])->name('solicitacoes.index')->middleware('permission:criar-solicitacoes');
-    Route::get('/licenca-sem-vencimento', [SolicitacaoController::class, 'licencaIndex'])->name('licenca-sem-vencimento.index')->middleware('permission:ver-solicitacoes|criar-solicitacoes');
-    Route::get('/licenca-sem-vencimento/criar', [SolicitacaoController::class, 'licencaForm'])->name('licenca-sem-vencimento.create')->middleware('permission:criar-solicitacoes');
-    Route::post('/licenca-sem-vencimento', [SolicitacaoController::class, 'licencaStore'])->name('licenca-sem-vencimento.store')->middleware('permission:criar-solicitacoes');
-    Route::get('/licenca-sem-vencimento/{solicitacao}/pdf', [SolicitacaoController::class, 'licencaPdf'])->name('licenca-sem-vencimento.pdf')->middleware('permission:ver-solicitacoes|criar-solicitacoes');
+    Route::get('/licenca-sem-vencimento', [LicencaSemVencimentoController::class, 'index'])->name('licenca-sem-vencimento.index')->middleware('permission:ver-licencasSemVencimento|criar-licencasSemVencimento');
+    Route::get('/licenca-sem-vencimento/criar', [LicencaSemVencimentoController::class, 'create'])->name('licenca-sem-vencimento.create')->middleware('permission:criar-licencasSemVencimento');
+    Route::post('/licenca-sem-vencimento', [LicencaSemVencimentoController::class, 'store'])->name('licenca-sem-vencimento.store')->middleware('permission:criar-licencasSemVencimento');
+    Route::get('/licenca-sem-vencimento/{licencaSemVencimento}/pdf', [LicencaSemVencimentoController::class, 'pdf'])->name('licenca-sem-vencimento.pdf')->middleware('permission:ver-licencasSemVencimento|criar-licencasSemVencimento');
     Route::get('/solicitacoes/criar', [SolicitacaoController::class, 'create'])->name('solicitacoes.create')->middleware('permission:criar-solicitacoes');
     Route::post('/solicitacoes/formulario', [SolicitacaoController::class, 'formularioStore'])->name('solicitacoes.formulario.store')->middleware('permission:criar-solicitacoes');
     Route::get('/solicitacoes/dados-api', [SolicitacaoController::class, 'dadosApiForm'])->name('solicitacoes.dados-api.form')->middleware('permission:criar-solicitacoes');
