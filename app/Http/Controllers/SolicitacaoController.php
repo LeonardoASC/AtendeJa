@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Solicitacao;
 use App\Models\TipoAtendimento;
+use App\Http\Requests\StoreLicencaSemVencimentoRequest;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Jobs\OpenOneDocProtocolJob;
@@ -16,12 +18,118 @@ use Illuminate\Support\Str;
 
 class SolicitacaoController extends Controller
 {
+    public function licencaIndex(Request $request)
+    {
+        $filtros = $request->validate(['busca' => ['nullable', 'string', 'max:255']]);
+        $busca = trim($filtros['busca'] ?? '');
+        $cpfBusca = preg_replace('/\D/', '', $busca);
+        $licencas = Solicitacao::query()
+            ->where('dados_formulario->_formulario', 'licenca-sem-vencimento')
+            ->when($busca !== '', function ($query) use ($busca, $cpfBusca) {
+                $query->where(function ($query) use ($busca, $cpfBusca) {
+                    $query->where('nome', 'like', '%' . $busca . '%')
+                        ->orWhere('matricula', 'like', '%' . $busca . '%');
+                    if ($cpfBusca !== '') {
+                        $query->orWhere('cpf', 'like', '%' . $cpfBusca . '%');
+                    }
+                });
+            })
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return Inertia::render('Autenticado/LicencasSemVencimento/Index', [
+            'licencas' => $licencas,
+            'filtros' => ['busca' => $busca],
+        ]);
+    }
+
+    public function licencaForm()
+    {
+        $rascunho = session('dados_solicitacao', []);
+
+        return Inertia::render('Solicitacao/LicencaSemVencimento', [
+            'termo' => config('licenca_sem_vencimento'),
+            'rascunho' => $this->isLicencaSemVencimento($rascunho) ? $rascunho : null,
+        ]);
+    }
+
+    public function licencaStore(StoreLicencaSemVencimentoRequest $request)
+    {
+        $dados = $request->validated();
+        $dados['dados_formulario']['_formulario'] = 'licenca-sem-vencimento';
+        $pdfPath = null;
+
+        try {
+            DB::transaction(function () use ($dados, &$pdfPath) {
+                $tipo = TipoAtendimento::firstOrCreate(
+                    ['nome' => 'Licença Sem Vencimento'],
+                    ['tem_formulario' => false]
+                );
+                if ($tipo->tem_formulario) {
+                    $tipo->update(['tem_formulario' => false]);
+                }
+
+                $solicitacao = Solicitacao::create([
+                    'tipo_atendimento_id' => $tipo->id,
+                    'nome' => $dados['nome'],
+                    'cpf' => $dados['cpf'],
+                    'matricula' => $dados['matricula'],
+                    'telefone' => $dados['telefone'],
+                    'email' => $dados['email'],
+                    'dados_formulario' => $dados['dados_formulario'],
+                    'status' => 'pendente',
+                    'admin_id' => auth('admin')->id(),
+                ]);
+
+                $pdfPath = 'SolicitacaoAnexos/licenca-sem-vencimento-' . $solicitacao->id . '-' . Str::uuid() . '.pdf';
+                $pdf = Pdf::loadView('relatorios.solicitacao-licenca-sem-vencimento', compact('solicitacao'))
+                    ->setPaper('a4', 'portrait');
+                if (!Storage::disk('local')->put($pdfPath, $pdf->output())) {
+                    throw new \RuntimeException('Não foi possível salvar o PDF da licença.');
+                }
+                $solicitacao->update(['anexo' => $pdfPath]);
+            });
+        } catch (\Throwable $e) {
+            if ($pdfPath) {
+                Storage::disk('local')->delete($pdfPath);
+            }
+            Log::error('Erro ao criar licença sem vencimento', ['error' => $e->getMessage()]);
+
+            return back()->withErrors(['error' => 'Não foi possível criar a licença e gerar o PDF. Tente novamente.'])->withInput();
+        }
+
+        if ($this->isLicencaSemVencimento(session('dados_solicitacao', []))) {
+            session()->forget('dados_solicitacao');
+        }
+
+        return redirect()->route('licenca-sem-vencimento.index')
+            ->with('success', 'Licença criada. Abra o PDF na lista para imprimir e colher a assinatura do servidor.');
+    }
+
+    public function licencaPdf(Solicitacao $solicitacao)
+    {
+        abort_unless($this->isLicencaSemVencimento($solicitacao->toArray()), 404);
+        $disk = $this->resolveAnexoStorageDisk($solicitacao);
+        abort_unless($disk, 404, 'PDF não encontrado');
+
+        return response()->file(Storage::disk($disk)->path($solicitacao->anexo), [
+            'Content-Disposition' => 'inline; filename="licenca-sem-vencimento-' . $solicitacao->id . '.pdf"',
+        ]);
+    }
+
+    private function isLicencaSemVencimento(array $dados): bool
+    {
+        return ($dados['dados_formulario']['_formulario'] ?? null) === 'licenca-sem-vencimento';
+    }
+
     /**
      * Exibe a página para selecionar o tipo de solicitação
      */
     public function index()
     {
         $tiposAtendimento = TipoAtendimento::comFormulario()
+            ->where('nome', '<>', 'Licença Sem Vencimento')
             ->orderBy('nome')
             ->get();
 
@@ -44,6 +152,10 @@ class SolicitacaoController extends Controller
 
         $tipoAtendimento = TipoAtendimento::findOrFail($tipoId);
 
+        if ($this->normalizarIdentificadorTipo($tipoAtendimento->nome) === 'LICENCASEMVENCIMENTO') {
+            return redirect()->route('licenca-sem-vencimento.create');
+        }
+
         // Verifica se o tipo tem formulário habilitado
         if (!$tipoAtendimento->tem_formulario) {
             return redirect()->route('solicitacoes.index')
@@ -60,6 +172,11 @@ class SolicitacaoController extends Controller
      */
     public function formularioStore(Request $request)
     {
+        if ($this->tipoEhLicenca($request->input('tipo_atendimento_id'))) {
+            return redirect()->route('licenca-sem-vencimento.create')
+                ->with('error', 'Preencha o formulário específico de Licença Sem Vencimento.');
+        }
+
         $validated = $request->validate([
             'tipo_atendimento_id' => 'required|exists:tipo_atendimentos,id',
             'nome' => 'required|string|max:255',
@@ -76,6 +193,7 @@ class SolicitacaoController extends Controller
             ])->withInput();
         }
 
+        unset($validated['dados_formulario']['_formulario']);
         $this->atualizarDadosSolicitacao($validated);
 
         $tipoAtendimento = TipoAtendimento::find($validated['tipo_atendimento_id']);
@@ -153,10 +271,11 @@ class SolicitacaoController extends Controller
                 ->with('error', 'Sessao expirada. Por favor, preencha o formulario novamente.');
         }
 
-        $validated = $request->validate([
-            'assinatura' => 'required|string',
-        ]);
+        if ($this->isLicencaSemVencimento($dadosSolicitacao)) {
+            return redirect()->route('licenca-sem-vencimento.create');
+        }
 
+        $validated = $request->validate(['assinatura' => 'required|string']);
         $this->atualizarDadosSolicitacao($validated);
 
         return redirect()->route('solicitacoes.foto.form');
@@ -181,6 +300,10 @@ class SolicitacaoController extends Controller
     public function assinarForm()
     {
         $dadosSolicitacao = session('dados_solicitacao');
+
+        if ($dadosSolicitacao && $this->isLicencaSemVencimento($dadosSolicitacao)) {
+            return redirect()->route('licenca-sem-vencimento.create');
+        }
 
         if (!$dadosSolicitacao) {
             return redirect()->route('solicitacoes.index')
@@ -250,6 +373,10 @@ class SolicitacaoController extends Controller
         if (!$dadosSolicitacao) {
             return redirect()->route('solicitacoes.index')
                 ->with('error', 'Sessão expirada. Por favor, preencha o formulário novamente.');
+        }
+
+        if ($this->isLicencaSemVencimento($dadosSolicitacao)) {
+            return redirect()->route('licenca-sem-vencimento.create');
         }
 
         try {
@@ -336,6 +463,10 @@ class SolicitacaoController extends Controller
      */
     public function store(Request $request)
     {
+        if ($this->tipoEhLicenca($request->input('tipo_atendimento_id'))) {
+            return response()->json(['message' => 'Utilize o formulário específico de Licença Sem Vencimento.'], 422);
+        }
+
         $validated = $request->validate([
             'tipo_atendimento_id' => 'required|integer',
             'nome' => 'required|string|max:255',
@@ -348,6 +479,8 @@ class SolicitacaoController extends Controller
             'assinatura' => 'required|string',
             'foto' => 'nullable',
         ]);
+
+        unset($validated['dados_formulario']['_formulario']);
 
         try {
 
@@ -396,6 +529,10 @@ class SolicitacaoController extends Controller
      */
     public function sucesso(Solicitacao $solicitacao)
     {
+        if ($this->isLicencaSemVencimento($solicitacao->toArray())) {
+            return redirect()->route('licenca-sem-vencimento.index');
+        }
+
         $solicitacao->load('tipoAtendimento');
 
         return Inertia::render('Solicitacao/Sucesso', [
@@ -440,8 +577,7 @@ class SolicitacaoController extends Controller
             });
 
         $solicitacoesPendentes = (clone $consultaBase)
-            ->where('status', 'pendente')
-            ->whereNotNull('onedoc_error')
+            ->pendentesParaAtendimento()
             ->orderBy('created_at', 'desc')
             ->paginate(20, ['*'], 'pendentes_page')
             ->withQueryString();
@@ -485,6 +621,13 @@ class SolicitacaoController extends Controller
      */
     public function gerarPdf(Solicitacao $solicitacao)
     {
+        if ($this->isLicencaSemVencimento($solicitacao->toArray())) {
+            $disk = $this->resolveAnexoStorageDisk($solicitacao);
+            abort_unless($disk, 404, 'PDF não encontrado');
+
+            return Storage::disk($disk)->download($solicitacao->anexo, 'licenca-sem-vencimento-' . $solicitacao->id . '.pdf');
+        }
+
         $solicitacao->load('tipoAtendimento', 'admin');
 
         $pdf = Pdf::loadView('relatorios.solicitacao', [
@@ -695,6 +838,15 @@ class SolicitacaoController extends Controller
     {
         $atuais = session('dados_solicitacao', []);
         session(['dados_solicitacao' => array_merge($atuais, $dados)]);
+    }
+
+    private function tipoEhLicenca(mixed $tipoId): bool
+    {
+        if (!is_numeric($tipoId)) {
+            return false;
+        }
+
+        return $this->normalizarIdentificadorTipo(TipoAtendimento::find($tipoId)?->nome) === 'LICENCASEMVENCIMENTO';
     }
 
     private function normalizarAlteracoesRecadastramentoParaPdf(array $alteracoesCampos): array
