@@ -48,6 +48,7 @@ Route::middleware(['auth:admin', 'verified'])->prefix('admin')->group(function (
     Route::resource('admins', AdminController::class)->middleware('permission:ver-admin');
     Route::resource('roles', RoleController::class)->middleware('permission:ver-cargos');
     Route::get('/avaliacoes', [AvaliacaoController::class, 'index'])->name('avaliacoes.index')->middleware('permission:ver-avaliacoes');
+    Route::get('/avaliacoes/pdf', [AvaliacaoController::class, 'gerarPdf'])->name('avaliacoes.pdf')->middleware('permission:ver-avaliacoes');
     Route::post('/avaliacoes', [AvaliacaoController::class, 'store'])->name('avaliacoes.store')->middleware('permission:criar-avaliacoes');
     Route::put('/avaliacoes/{servicoAvaliacao}', [AvaliacaoController::class, 'update'])->name('avaliacoes.update')->middleware('permission:editar-avaliacoes');
     Route::delete('/avaliacoes/{servicoAvaliacao}', [AvaliacaoController::class, 'destroy'])->name('avaliacoes.destroy')->middleware('permission:excluir-avaliacoes');

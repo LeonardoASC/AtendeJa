@@ -2,34 +2,39 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Avaliacao;
-use App\Models\ServicoAvaliacao;
 use App\Http\Requests\StoreAvaliacaoRequest;
 use App\Http\Requests\UpdateAvaliacaoRequest;
+use App\Models\Avaliacao;
+use App\Models\ServicoAvaliacao;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class AvaliacaoController extends Controller
 {
-    public function index(Request $request)
+    private function validarFiltros(Request $request): array
     {
-        $filtros = $request->validate([
+        return $request->validate([
             'servico_id' => ['nullable', 'integer', 'exists:servicos_avaliacao,id'],
             'data_inicio' => ['nullable', 'date'],
             'data_fim' => ['nullable', 'date'],
-        ]);
+        ]) + ['servico_id' => null, 'data_inicio' => null, 'data_fim' => null];
+    }
 
-        $servicoFiltro = $filtros['servico_id'] ?? null;
-        $dataInicio = $filtros['data_inicio'] ?? null;
-        $dataFim = $filtros['data_fim'] ?? null;
+    private function avaliacoesFiltradas(array $filtros): Builder
+    {
+        return Avaliacao::query()
+            ->when($filtros['servico_id'], fn ($query, $id) => $query->where('servico_avaliacao_id', $id))
+            ->when($filtros['data_inicio'], fn ($query, $inicio) => $query->whereDate('created_at', '>=', $inicio))
+            ->when($filtros['data_fim'], fn ($query, $fim) => $query->whereDate('created_at', '<=', $fim));
+    }
 
-        $aplicarFiltros = function ($query) use ($servicoFiltro, $dataInicio, $dataFim) {
-            return $query
-                ->when($servicoFiltro, fn ($query) => $query->where('servico_avaliacao_id', $servicoFiltro))
-                ->when($dataInicio, fn ($query) => $query->whereDate('created_at', '>=', $dataInicio))
-                ->when($dataFim, fn ($query) => $query->whereDate('created_at', '<=', $dataFim));
-        };
+    public function index(Request $request)
+    {
+        $filtros = $this->validarFiltros($request);
+        $avaliacoes = $this->avaliacoesFiltradas($filtros);
 
         $servicos = ServicoAvaliacao::query()
             ->withCount('avaliacoes')
@@ -38,25 +43,22 @@ class AvaliacaoController extends Controller
             ->orderBy('nome')
             ->get();
 
-        $resumoNotas = $aplicarFiltros(Avaliacao::query())
+        $resumoNotas = (clone $avaliacoes)
             ->selectRaw('nota, COUNT(*) as quantidade')
             ->groupBy('nota')
             ->orderBy('nota')
             ->pluck('quantidade', 'nota');
 
-        $ultimasAvaliacoes = $aplicarFiltros(Avaliacao::query())
+        $ultimasAvaliacoes = $avaliacoes
             ->with('servicoAvaliacao:id,nome,slug')
             ->latest()
+            ->orderByDesc('id')
             ->paginate(10)
             ->withQueryString();
 
         return Inertia::render('Autenticado/Avaliacoes/Index', [
             'servicos' => $servicos,
-            'filtros' => [
-                'servico_id' => $servicoFiltro,
-                'data_inicio' => $dataInicio,
-                'data_fim' => $dataFim,
-            ],
+            'filtros' => $filtros,
             'resumoNotas' => [
                 1 => (int) ($resumoNotas[1] ?? 0),
                 2 => (int) ($resumoNotas[2] ?? 0),
@@ -73,6 +75,26 @@ class AvaliacaoController extends Controller
             ],
             'ultimasAvaliacoes' => $ultimasAvaliacoes,
         ]);
+    }
+
+    public function gerarPdf(Request $request)
+    {
+        $filtros = $this->validarFiltros($request);
+        $avaliacoes = $this->avaliacoesFiltradas($filtros)
+            ->with('servicoAvaliacao:id,nome')
+            ->latest()
+            ->orderByDesc('id')
+            ->get(['servico_avaliacao_id', 'created_at', 'nota', 'comentario']);
+
+        return Pdf::loadView('relatorios.avaliacoes', [
+            'avaliacoes' => $avaliacoes,
+            'resumoNotas' => $avaliacoes->countBy('nota'),
+            'servico' => $filtros['servico_id']
+                ? ServicoAvaliacao::whereKey($filtros['servico_id'])->value('nome')
+                : 'Todos os serviços',
+            'inicio' => $request->date('data_inicio'),
+            'fim' => $request->date('data_fim'),
+        ])->setPaper('a4')->download('avaliacoes_'.now()->format('Y-m-d_H-i-s').'.pdf');
     }
 
     public function store(StoreAvaliacaoRequest $request)

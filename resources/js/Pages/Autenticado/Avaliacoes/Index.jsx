@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Head, router, usePage } from '@inertiajs/react'
-import { Bars3Icon, PlusIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
+import { Bars3Icon, DocumentArrowDownIcon, PlusIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline'
 import Modal from '@/Components/ModalForm'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout'
 import ServicoAvaliacaoForm from './ServicoAvaliacaoForm'
@@ -82,6 +82,10 @@ export default function Index() {
     const avaliacoesRecentes = Array.isArray(ultimasAvaliacoes) ? ultimasAvaliacoes : ultimasAvaliacoes.data || []
 
     const totalDistribuicao = useMemo(() => Object.values(resumoNotas).reduce((acc, item) => acc + Number(item || 0), 0), [resumoNotas])
+    const filtrosPendentes = String(servicoFiltro) !== String(filtros.servico_id || '')
+        || dataInicioFiltro !== (filtros.data_inicio || '')
+        || dataFimFiltro !== (filtros.data_fim || '')
+    const podeExportar = !filtrosPendentes && totalDistribuicao > 0
 
     const totalAvaliacoes = useMemo(() => {
         return servicos.reduce((acc, item) => acc + Number(item.avaliacoes_count || 0), 0)
@@ -310,11 +314,23 @@ export default function Index() {
                         <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-300">Ultimas avaliacoes</h3>
-                                {ultimasAvaliacoes.total ? (
-                                    <p className="text-xs text-slate-400">
-                                        Mostrando {ultimasAvaliacoes.from || 0} ate {ultimasAvaliacoes.to || 0} de {ultimasAvaliacoes.total}
-                                    </p>
-                                ) : null}
+                                <div className="flex flex-wrap items-center gap-3">
+                                    {filtrosPendentes ? (
+                                        <p className="text-xs text-slate-300">Clique em Filtrar para atualizar os dados antes de exportar.</p>
+                                    ) : ultimasAvaliacoes.total ? (
+                                        <p className="text-xs text-slate-400">
+                                            Mostrando {ultimasAvaliacoes.from || 0} ate {ultimasAvaliacoes.to || 0} de {ultimasAvaliacoes.total}
+                                        </p>
+                                    ) : null}
+                                    <a
+                                        href={podeExportar ? route('avaliacoes.pdf', filtros) : undefined}
+                                        aria-disabled={!podeExportar}
+                                        className="inline-flex items-center gap-2 rounded-xl bg-purple-500/10 px-4 py-2 text-sm font-medium text-purple-300 ring-1 ring-purple-400/20 hover:bg-purple-500/20 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                    >
+                                        <DocumentArrowDownIcon className="h-5 w-5" aria-hidden="true" />
+                                        Exportar PDF
+                                    </a>
+                                </div>
                             </div>
 
                             <div className="mt-3 space-y-2">
